@@ -31,6 +31,19 @@ import { toggleMute, getMuted, playGelPop, playGlassPing } from './utils/gelSoun
 
 export default function App() {
 
+  const buildCleanMediaPath = (item: any) => {
+    const isTv = item?.media_type === 'tv' || item?.mediaType === 'tv' || (!item?.title && !!item?.name);
+    const rawTitle = item?.title || item?.name || 'title';
+    const slug = String(rawTitle)
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'title';
+    return `/${isTv ? 'tv' : 'movie'}/${item?.id}/${slug}`;
+  };
+
+
   const buildMediaRoute = (item: any) => {
     const isTv = item?.media_type === 'tv' || item?.mediaType === 'tv' || (!item?.title && !!item?.name);
     const rawTitle = item?.title || item?.name || 'title';
