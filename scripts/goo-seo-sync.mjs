@@ -224,11 +224,11 @@ function buildJsonLd(item) {
     description: item.overview || `${item.title} details on GOO TV.`,
     ...(item.poster_path ? { image: item.poster_path } : {}),
     ...(item.release_date ? { datePublished: item.release_date } : {}),
-    ...(item.vote_average && item.vote_count > 0
+    ...(typeof item.vote_average === 'number' && item.vote_average > 0 && typeof item.vote_count === 'number' && item.vote_count > 0
       ? {
           aggregateRating: {
             '@type': 'AggregateRating',
-            ratingValue: item.vote_average,
+            ratingValue: Number(item.vote_average.toFixed(1)),
             bestRating: 10,
             ratingCount: item.vote_count
           }
@@ -297,6 +297,61 @@ function writeSplitSitemaps(items) {
   return { totalUrls: allUrls.length, totalChunks };
 }
 
+function injectOrReplaceHead(html, { pageTitle, desc, canonical, ogType, poster, jsonLd }) {
+  let out = html;
+
+  if (/<title>[\s\S]*?<\/title>/i.test(out)) {
+    out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(pageTitle)}</title>`);
+  } else {
+    out = out.replace(/<\/head>/i, `  <title>${escHtml(pageTitle)}</title>\n</head>`);
+  }
+
+  if (/<meta[^>]+name=["']description["'][^>]*>/i.test(out)) {
+    out = out.replace(
+      /<meta[^>]+name=["']description["'][^>]*>/i,
+      `<meta name="description" content="${escHtml(desc)}">`
+    );
+  } else {
+    out = out.replace(/<\/head>/i, `  <meta name="description" content="${escHtml(desc)}">\n</head>`);
+  }
+
+  if (/<link[^>]+rel=["']canonical["'][^>]*>/i.test(out)) {
+    out = out.replace(
+      /<link[^>]+rel=["']canonical["'][^>]*>/i,
+      `<link rel="canonical" href="${escHtml(canonical)}">`
+    );
+  } else {
+    out = out.replace(/<\/head>/i, `  <link rel="canonical" href="${escHtml(canonical)}">\n</head>`);
+  }
+
+  if (/<script[^>]+type=["']application\/ld\+json["'][\s\S]*?<\/script>/i.test(out)) {
+    out = out.replace(
+      /<script[^>]+type=["']application\/ld\+json["'][\s\S]*?<\/script>/i,
+      `<script type="application/ld+json">${jsonLd}</script>`
+    );
+  } else {
+    out = out.replace(/<\/head>/i, `  <script type="application/ld+json">${jsonLd}</script>\n</head>`);
+  }
+
+  const ogTags = [
+    `<meta property="og:type" content="${escHtml(ogType)}">`,
+    `<meta property="og:title" content="${escHtml(pageTitle)}">`,
+    `<meta property="og:description" content="${escHtml(desc)}">`,
+    `<meta property="og:url" content="${escHtml(canonical)}">`,
+    poster ? `<meta property="og:image" content="${escHtml(poster)}">` : ''
+  ].filter(Boolean).join('\n  ');
+
+  if (!out.includes('property="og:url"')) {
+    out = out.replace(/<\/head>/i, `  ${ogTags}\n</head>`);
+  } else {
+    out = out.replace(/<meta[^>]+property=["']og:url["'][^>]*>/i, `<meta property="og:url" content="${escHtml(canonical)}">`);
+    out = out.replace(/<meta[^>]+property=["']og:title["'][^>]*>/i, `<meta property="og:title" content="${escHtml(pageTitle)}">`);
+    out = out.replace(/<meta[^>]+property=["']og:description["'][^>]*>/i, `<meta property="og:description" content="${escHtml(desc)}">`);
+  }
+
+  return out;
+}
+
 function prerenderPages(items) {
   const distIndexPath = path.resolve('dist/index.html');
   if (!fs.existsSync(distIndexPath)) {
@@ -313,26 +368,14 @@ function prerenderPages(items) {
     const desc = (item.overview || `${item.title} ${label} details and streaming guide on GOO TV.`).slice(0, 160);
     const jsonLd = buildJsonLd(item);
 
-    const headBlock = [
-      `<meta name="description" content="${escHtml(desc)}">`,
-      `<meta name="robots" content="index,follow,max-image-preview:large">`,
-      `<link rel="canonical" href="${escHtml(item.url)}">`,
-      `<meta property="og:type" content="${item.media_type === 'movie' ? 'video.movie' : 'video.tv_show'}">`,
-      `<meta property="og:title" content="${escHtml(pageTitle)}">`,
-      `<meta property="og:description" content="${escHtml(desc)}">`,
-      `<meta property="og:url" content="${escHtml(item.url)}">`,
-      item.poster_path ? `<meta property="og:image" content="${escHtml(item.poster_path)}">` : '',
-      `<script type="application/ld+json">${jsonLd}</script>`
-    ]
-      .filter(Boolean)
-      .join('\n  ');
-
-    let html = baseHtml.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escHtml(pageTitle)}</title>`);
-    if (/<\/head>/i.test(html)) {
-      html = html.replace(/<\/head>/i, `  ${headBlock}\n</head>`);
-    } else {
-      html = `${headBlock}\n${html}`;
-    }
+    const html = injectOrReplaceHead(baseHtml, {
+      pageTitle,
+      desc,
+      canonical: item.url,
+      ogType: item.media_type === 'movie' ? 'video.movie' : 'video.tv_show',
+      poster: item.poster_path,
+      jsonLd
+    });
 
     const outDir = path.resolve('dist', item.media_type, String(item.id), item.slug);
     fs.mkdirSync(outDir, { recursive: true });

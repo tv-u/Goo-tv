@@ -111,35 +111,7 @@ export default function App() {
     };
 
     loadCinemaData();
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const match = window.location.pathname.match(/^\/(movie|tv)\/(\d+)(?:\/[^/]+)?\/?$/);
-    if (!match) return;
-    const mediaType = match[1] as 'movie' | 'tv';
-    const mediaId = match[2];
-    const origin = window.location.origin;
-    const canonical = `${origin}${window.location.pathname.replace(/\/+$/, '') || '/'}`;
-    let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (!link) {
-      link = document.createElement('link');
-      link.rel = 'canonical';
-      document.head.appendChild(link);
-    }
-    link.href = canonical;
-    if (typeof fetchMediaDetails === 'function') {
-      Promise.resolve(fetchMediaDetails(mediaId, mediaType))
-        .then((data: any) => {
-          if (!data) return;
-          const title = data.title || data.name;
-          if (title) document.title = `${title} | GOO TV`;
-          if (typeof setDetailMedia === 'function') setDetailMedia(data);
-        })
-        .catch(() => {});
-    }
-  }, []);
-
-
-    return () => { isMounted = false; };
+return () => { isMounted = false; };
   }, []);
 
   // Listen to Hash Navigation (#play-movie-ID, #category-ID, #details-ID)
@@ -245,6 +217,34 @@ export default function App() {
     setSearchQuery('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const match = window.location.pathname.match(/^\/(movie|tv)\/(\d+)(?:\/[^/]+)?\/?$/);
+    if (!match) return;
+    const mediaType = match[1] as 'movie' | 'tv';
+    const mediaId = match[2];
+    const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    const canonicalHref = `${window.location.origin}${cleanPath}`;
+    let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = canonicalHref;
+    if (typeof fetchMediaDetails === 'function') {
+      Promise.resolve(fetchMediaDetails(mediaId, mediaType))
+        .then((data: any) => {
+          if (!data) return;
+          const title = data.title || data.name;
+          if (title) document.title = `${title} | GOO TV`;
+          if (typeof setDetailMedia === 'function') setDetailMedia(data);
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   return (
     <WatchlistProvider>
