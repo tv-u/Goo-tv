@@ -30,6 +30,19 @@ import { Flame, Sparkles, Clapperboard, Tv, Star, Globe2, ShieldCheck, Server, F
 import { toggleMute, getMuted, playGelPop, playGlassPing } from './utils/gelSound';
 
 export default function App() {
+
+  const buildMediaRoute = (item: any) => {
+    const isTv = item?.media_type === 'tv' || item?.mediaType === 'tv' || (!item?.title && !!item?.name);
+    const rawTitle = item?.title || item?.name || 'title';
+    const slug = String(rawTitle)
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'title';
+    return `/${isTv ? 'tv' : 'movie'}/${item?.id}/${slug}`;
+  };
+
   const [theme, setTheme] = useState<'dark' | 'dark'>('dark');
   const [isMuted, setIsMuted] = useState<boolean>(() => getMuted());
   const [currentTab, setCurrentTab] = useState<string>('home');
@@ -98,6 +111,34 @@ export default function App() {
     };
 
     loadCinemaData();
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const match = window.location.pathname.match(/^\/(movie|tv)\/(\d+)(?:\/[^/]+)?\/?$/);
+    if (!match) return;
+    const mediaType = match[1] as 'movie' | 'tv';
+    const mediaId = match[2];
+    const origin = window.location.origin;
+    const canonical = `${origin}${window.location.pathname.replace(/\/+$/, '') || '/'}`;
+    let link = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = canonical;
+    if (typeof fetchMediaDetails === 'function') {
+      Promise.resolve(fetchMediaDetails(mediaId, mediaType))
+        .then((data: any) => {
+          if (!data) return;
+          const title = data.title || data.name;
+          if (title) document.title = `${title} | GOO TV`;
+          if (typeof setDetailMedia === 'function') setDetailMedia(data);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+
     return () => { isMounted = false; };
   }, []);
 

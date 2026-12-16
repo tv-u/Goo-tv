@@ -140,7 +140,7 @@ export const DetailModal: React.FC<DetailModalProps> = ({
   }, [onClose]);
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}#details-${media.id}`;
+    const shareUrl = `${window.location.origin}/${(media.media_type === "tv" || (!media.title && media.name)) ? "tv" : "movie"}/${media.id}/${encodeURIComponent(String(media.title || media.name || "title").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "title")}`;
     const shareData = {
       title: `${media.title || media.name} on GOO TV`,
       text: `Watch ${media.title || media.name} in 4K on GOO TV!`,

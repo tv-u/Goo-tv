@@ -1,3 +1,5 @@
+/movie/*/*  /index.html  200
+/tv/*/*     /index.html  200
 # Cloudflare Pages Routing Rules
 /standalone.html    /standalone.html    200
 /*                  /index.html         200
